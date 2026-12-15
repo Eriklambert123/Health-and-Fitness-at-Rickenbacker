@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Iron & Fast" />
   <link rel="manifest" href="manifest.json" />
   <title>Iron &amp; Fast — Fitness Tracker</title>
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -339,20 +339,137 @@
             <!-- Today's Lined-Up Group Workout(s) -->
             <div id="group-lineup-container"></div>
 
+            <!-- v3 ROTATING SCHEDULE GENERATOR -->
+            <div class="card rotation-card">
+              <div class="card-header">
+                <div>
+                  <h2>Rotating Split Schedule</h2>
+                  <div class="small muted" id="rot-next-hint">Auto-rotates exercises each week</div>
+                </div>
+                <span class="pill pill-green" id="rot-upnext-badge">UP NEXT</span>
+              </div>
+
+              <!-- Split Selector -->
+              <div class="segmented three-col" id="rot-split-tabs" style="margin-bottom:10px;">
+                <button type="button" class="seg-btn active" data-split="push">Push</button>
+                <button type="button" class="seg-btn" data-split="legs">Legs</button>
+                <button type="button" class="seg-btn" data-split="pull">Pull &amp; Core</button>
+              </div>
+              <div class="small muted" id="rot-muscles-caption" style="margin:-4px 0 10px;">Chest · Shoulders · Triceps · Forearms</div>
+
+              <!-- Rotation Week & Feel Mode -->
+              <div class="rot-controls-row">
+                <div class="range-pills" id="rot-week-pills">
+                  <button type="button" class="pill-btn active" data-rweek="1">Wk 1</button>
+                  <button type="button" class="pill-btn" data-rweek="2">Wk 2</button>
+                  <button type="button" class="pill-btn" data-rweek="3">Wk 3</button>
+                </div>
+                <button id="btn-rot-joint-toggle" type="button" class="chip chip-sm" title="Swap heavy barbells for joint-friendly options">🛡️ Joint-Friendly</button>
+                <button id="btn-rot-shuffle" type="button" class="btn btn-ghost btn-xs" title="Randomize exercises for this split">🎲 Shuffle</button>
+              </div>
+
+              <!-- Preview of Generated Supersets (tap Swap before even starting!) -->
+              <div id="rot-preview-list" class="rot-preview-list"></div>
+
+              <!-- Optional Cardio Add-On (Pickleball, etc.) -->
+              <div class="cardio-toggle-box">
+                <label class="checkbox-row" style="margin-bottom:0;">
+                  <input type="checkbox" id="rot-cardio-enable" />
+                  <span><strong>🏓 Add Cardio to This Workout</strong> <span class="muted small">(Pickleball, Walk, Run...)</span></span>
+                </label>
+                <div id="rot-cardio-fields" class="hidden" style="margin-top:10px;">
+                  <div class="preset-row scroll-x" id="rot-cardio-presets" style="margin-bottom:8px;">
+                    <button type="button" class="chip active" data-cact="Pickleball">🏓 Pickleball</button>
+                    <button type="button" class="chip" data-cact="Incline Walk">🚶 Incline Walk</button>
+                    <button type="button" class="chip" data-cact="Run / Jog">🏃 Run / Jog</button>
+                    <button type="button" class="chip" data-cact="Stationary Bike">🚴 Bike</button>
+                    <button type="button" class="chip" data-cact="Rowing">🚣 Rowing</button>
+                    <button type="button" class="chip" data-cact="Stair Climber">🪜 Stairs</button>
+                  </div>
+                  <div class="form-grid three-col">
+                    <div class="field compact">
+                      <label for="rot-cardio-activity">Activity</label>
+                      <input id="rot-cardio-activity" type="text" value="Pickleball" maxlength="40" />
+                    </div>
+                    <div class="field compact">
+                      <label for="rot-cardio-min">Minutes</label>
+                      <input id="rot-cardio-min" type="number" min="5" max="360" step="5" value="60" />
+                    </div>
+                    <div class="field compact">
+                      <label for="rot-cardio-intensity">Intensity</label>
+                      <select id="rot-cardio-intensity">
+                        <option value="Light">Light</option>
+                        <option value="Moderate" selected>Moderate</option>
+                        <option value="Hard">Hard</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="btn-row" style="margin-top:12px;">
+                <button id="btn-start-rotation" type="button" class="btn btn-primary flex-1 btn-lg">Start Workout</button>
+                <button id="btn-save-rotation-tpl" type="button" class="btn btn-secondary" title="Save as shared group template">Save Template</button>
+              </div>
+            </div>
+
+            <!-- Quick Actions (Empty Workout, Cardio-Only Day, Rest Timer) -->
             <div class="card">
               <div class="card-header">
-                <h2>Start a Workout</h2>
+                <h2>Quick Actions</h2>
                 <button id="btn-quick-rest" type="button" class="btn btn-secondary btn-sm">⏱ 90s Timer</button>
               </div>
-              <button id="btn-start-empty-workout" type="button" class="btn btn-primary btn-full btn-lg">
-                + Start Empty Workout
-              </button>
+              <div class="btn-row">
+                <button id="btn-start-empty-workout" type="button" class="btn btn-secondary flex-1">+ Empty Workout</button>
+                <button id="btn-open-cardio-only" type="button" class="btn btn-secondary flex-1">🏓 Log Cardio Only</button>
+              </div>
+
+              <!-- Standalone Cardio-Only Drawer (e.g. Pickleball on non-lifting day) -->
+              <form id="cardio-only-form" class="drawer hidden">
+                <div class="preset-row scroll-x" id="solo-cardio-presets" style="margin-bottom:8px;">
+                  <button type="button" class="chip active" data-scact="Pickleball">🏓 Pickleball</button>
+                  <button type="button" class="chip" data-scact="Incline Walk">🚶 Incline Walk</button>
+                  <button type="button" class="chip" data-scact="Run / Jog">🏃 Run / Jog</button>
+                  <button type="button" class="chip" data-scact="Stationary Bike">🚴 Bike</button>
+                  <button type="button" class="chip" data-scact="Rowing">🚣 Rowing</button>
+                </div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="solo-cardio-date">Date</label>
+                    <input id="solo-cardio-date" type="date" required />
+                  </div>
+                  <div class="field">
+                    <label for="solo-cardio-activity">Activity</label>
+                    <input id="solo-cardio-activity" type="text" value="Pickleball" maxlength="40" required />
+                  </div>
+                  <div class="field">
+                    <label for="solo-cardio-min">Duration (min)</label>
+                    <input id="solo-cardio-min" type="number" min="5" max="360" step="5" value="60" required />
+                  </div>
+                  <div class="field">
+                    <label for="solo-cardio-intensity">Intensity</label>
+                    <select id="solo-cardio-intensity">
+                      <option value="Light">Light</option>
+                      <option value="Moderate" selected>Moderate</option>
+                      <option value="Hard">Hard</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="solo-cardio-notes">Notes (optional)</label>
+                  <input id="solo-cardio-notes" type="text" placeholder="e.g. 5 games doubles" maxlength="120" />
+                </div>
+                <div class="btn-row">
+                  <button type="submit" class="btn btn-primary btn-sm flex-1">Save Cardio Session</button>
+                  <button id="btn-cancel-cardio-only" type="button" class="btn btn-ghost btn-sm">Cancel</button>
+                </div>
+              </form>
             </div>
 
             <!-- Quick Template Launcher -->
             <div class="card">
               <div class="card-header">
-                <h2>Quick Launch Template</h2>
+                <h2>Saved Templates</h2>
                 <button id="btn-goto-new-template" type="button" class="btn btn-ghost btn-sm">+ Create</button>
               </div>
               <div id="launcher-templates-list" class="item-list"></div>
@@ -419,6 +536,52 @@
                 </div>
               </div>
               <button id="btn-add-active-exercise" type="button" class="btn btn-secondary btn-full">+ Add to Workout</button>
+            </div>
+
+            <!-- Optional Cardio Add-On inside Active Workout -->
+            <div class="card">
+              <div class="card-header">
+                <h2>🏓 Cardio Add-On</h2>
+                <button id="btn-toggle-active-cardio" type="button" class="btn btn-secondary btn-xs">+ Add Cardio</button>
+              </div>
+              <div id="active-cardio-list" class="item-list"></div>
+
+              <div id="active-cardio-drawer" class="drawer hidden">
+                <div class="preset-row scroll-x" id="active-cardio-presets" style="margin-bottom:8px;">
+                  <button type="button" class="chip active" data-acact="Pickleball">🏓 Pickleball</button>
+                  <button type="button" class="chip" data-acact="Incline Walk">🚶 Incline Walk</button>
+                  <button type="button" class="chip" data-acact="Run / Jog">🏃 Run / Jog</button>
+                  <button type="button" class="chip" data-acact="Stationary Bike">🚴 Bike</button>
+                  <button type="button" class="chip" data-acact="Rowing">🚣 Rowing</button>
+                  <button type="button" class="chip" data-acact="Stair Climber">🪜 Stairs</button>
+                </div>
+                <div class="form-grid three-col">
+                  <div class="field compact">
+                    <label for="ac-activity">Activity</label>
+                    <input id="ac-activity" type="text" value="Pickleball" maxlength="40" />
+                  </div>
+                  <div class="field compact">
+                    <label for="ac-min">Minutes</label>
+                    <input id="ac-min" type="number" min="5" max="360" step="5" value="60" />
+                  </div>
+                  <div class="field compact">
+                    <label for="ac-intensity">Intensity</label>
+                    <select id="ac-intensity">
+                      <option value="Light">Light</option>
+                      <option value="Moderate" selected>Moderate</option>
+                      <option value="Hard">Hard</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field compact">
+                  <label for="ac-notes">Notes (optional)</label>
+                  <input id="ac-notes" type="text" placeholder="e.g. Open play after lifting" maxlength="100" />
+                </div>
+                <div class="btn-row">
+                  <button id="btn-add-active-cardio" type="button" class="btn btn-primary btn-sm flex-1">Attach to Workout</button>
+                  <button id="btn-cancel-active-cardio" type="button" class="btn btn-ghost btn-sm">Cancel</button>
+                </div>
+              </div>
             </div>
 
             <div class="card">
@@ -562,6 +725,14 @@
               <span class="kpi-lbl">Check-Ins</span>
               <strong class="kpi-val" id="sum-checkins">0</strong>
             </div>
+            <div class="kpi-card">
+              <span class="kpi-lbl">Cardio Time</span>
+              <strong class="kpi-val" id="sum-cardio-min">0m</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-lbl">Cardio Sessions</span>
+              <strong class="kpi-val" id="sum-cardio-count">0</strong>
+            </div>
           </div>
         </div>
 
@@ -654,6 +825,50 @@
       </section>
     </main>
 
+    <!-- Quick Exercise Swap Bottom-Sheet Modal -->
+    <div id="swap-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="swap-modal-title">
+      <div class="modal-sheet">
+        <div class="card-header" style="margin-bottom:8px;">
+          <div>
+            <h2 id="swap-modal-title">Swap Exercise</h2>
+            <div class="small muted" id="swap-modal-sub">Pick an alternative that fits how your body feels</div>
+          </div>
+          <button id="btn-close-swap" type="button" class="icon-btn" aria-label="Close">✕</button>
+        </div>
+
+        <div class="inline-row" style="margin-bottom:8px;">
+          <div class="field compact" style="margin-bottom:0;">
+            <label for="swap-muscle-select">Muscle Group</label>
+            <select id="swap-muscle-select"></select>
+          </div>
+          <div class="field compact" style="margin-bottom:0;">
+            <label for="swap-feel-select">Feel / Equipment</label>
+            <select id="swap-feel-select">
+              <option value="all">All Options</option>
+              <option value="Joint-Friendly">🛡️ Joint-Friendly</option>
+              <option value="Dumbbell">Dumbbell</option>
+              <option value="Cable">Cable</option>
+              <option value="Machine">Machine</option>
+              <option value="Barbell">Barbell</option>
+              <option value="Bodyweight">Bodyweight</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="swap-options-list" class="swap-options-list"></div>
+
+        <div class="drawer" style="margin-top:10px; padding-top:10px;">
+          <div class="inline-row">
+            <div class="field compact flex-2" style="margin-bottom:0;">
+              <label for="swap-custom-input">Or type a custom replacement</label>
+              <input id="swap-custom-input" type="text" list="exercise-suggestions" placeholder="Any exercise name..." autocomplete="off" />
+            </div>
+            <button id="btn-swap-custom" type="button" class="btn btn-primary btn-sm">Use</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Floating Rest Timer Dock -->
     <div id="rest-timer-dock" class="rest-dock hidden" role="region" aria-label="Rest timer">
       <div class="rest-progress-track">
@@ -695,6 +910,6 @@
   </div>
 
   <script src="config.js"></script>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

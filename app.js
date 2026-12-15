@@ -1,5 +1,5 @@
 /* ============================================================
-   Iron & Fast — Mobile-First Fitness & Fasting App (v2)
+   Iron & Fast — Mobile-First Fitness & Fasting App (v3)
    Features:
      - PIN Login & Multi-User Profiles (Supabase RLS + RPC)
      - Live Fasting Timer & Body Metrics Charts
@@ -25,29 +25,267 @@
 
   const RING_CIRCUMFERENCE = 2 * Math.PI * 96;
   const STORAGE_PIN_KEY = "iron_fast_saved_pin";
-  const STORAGE_DEMO_DB = "iron_fast_demo_db_v2";
-  const STORAGE_DRAFT_PREFIX = "iron_fast_active_workout_v2_";
+  const STORAGE_DEMO_DB = "iron_fast_demo_db_v3";
+  const STORAGE_DRAFT_PREFIX = "iron_fast_active_workout_v3_";
   const STORAGE_MUTE_KEY = "iron_fast_rest_muted";
 
-  const COMMON_EXERCISES = [
-    "Bench Press",
-    "Incline Dumbbell Press",
-    "Barbell Row",
-    "Seated Cable Row",
-    "Squat",
-    "Romanian Deadlift",
-    "Deadlift",
-    "Overhead Press",
-    "Pull-Ups",
-    "Lat Pulldown",
-    "Dumbbell Curl",
-    "Tricep Pushdown",
-    "Leg Press",
-    "Bulgarian Split Squat",
-    "Lateral Raises",
-    "Face Pulls",
-    "Calf Raises"
-  ];
+  // ============================================================
+  // PRE-LOADED EXERCISE LIBRARY (13 MUSCLE GROUPS ACROSS 3 SPLITS)
+  // ============================================================
+  const EXERCISE_LIBRARY = {
+    // --- PUSH (Chest, Shoulders, Triceps, Forearms) ---
+    "Chest": [
+      { name: "Barbell Bench Press", equip: "Barbell", feel: "Heavy" },
+      { name: "Incline Dumbbell Press", equip: "Dumbbell", feel: "Moderate" },
+      { name: "Flat Dumbbell Bench Press", equip: "Dumbbell", feel: "Joint-Friendly" },
+      { name: "Machine Chest Press", equip: "Machine", feel: "Joint-Friendly" },
+      { name: "Cable Chest Fly", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Incline Barbell Press", equip: "Barbell", feel: "Heavy" },
+      { name: "Weighted Dips (Chest)", equip: "Bodyweight", feel: "Heavy" },
+      { name: "Push-Ups", equip: "Bodyweight", feel: "Joint-Friendly" }
+    ],
+    "Shoulders": [
+      { name: "Overhead Barbell Press", equip: "Barbell", feel: "Heavy" },
+      { name: "Seated Dumbbell Shoulder Press", equip: "Dumbbell", feel: "Moderate" },
+      { name: "Machine Shoulder Press", equip: "Machine", feel: "Joint-Friendly" },
+      { name: "Dumbbell Lateral Raises", equip: "Dumbbell", feel: "Joint-Friendly" },
+      { name: "Cable Lateral Raises", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Arnold Press", equip: "Dumbbell", feel: "Moderate" },
+      { name: "Rear Delt Cable Fly", equip: "Cable", feel: "Joint-Friendly" }
+    ],
+    "Triceps": [
+      { name: "Rope Tricep Pushdown", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Overhead Cable Tricep Extension", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Skull Crushers (EZ Bar)", equip: "Barbell", feel: "Moderate" },
+      { name: "Close-Grip Bench Press", equip: "Barbell", feel: "Heavy" },
+      { name: "Dumbbell Overhead Tricep Extension", equip: "Dumbbell", feel: "Moderate" },
+      { name: "Bench Dips", equip: "Bodyweight", feel: "Joint-Friendly" }
+    ],
+    "Forearms": [
+      { name: "Farmer's Walk", equip: "Dumbbell", feel: "Heavy" },
+      { name: "Reverse Barbell Curl", equip: "Barbell", feel: "Moderate" },
+      { name: "Dumbbell Wrist Curls", equip: "Dumbbell", feel: "Joint-Friendly" },
+      { name: "Reverse Cable Curl", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Behind-the-Back Barbell Wrist Curl", equip: "Barbell", feel: "Joint-Friendly" },
+      { name: "Dead Hang", equip: "Bodyweight", feel: "Joint-Friendly" }
+    ],
+
+    // --- LEGS (Quadriceps, Hamstrings, Glutes, Calves) ---
+    "Quadriceps": [
+      { name: "Barbell Back Squat", equip: "Barbell", feel: "Heavy" },
+      { name: "Leg Press", equip: "Machine", feel: "Joint-Friendly" },
+      { name: "Goblet Squat", equip: "Dumbbell", feel: "Joint-Friendly" },
+      { name: "Bulgarian Split Squat", equip: "Dumbbell", feel: "Moderate" },
+      { name: "Hack Squat", equip: "Machine", feel: "Moderate" },
+      { name: "Leg Extension", equip: "Machine", feel: "Joint-Friendly" },
+      { name: "Walking Lunges", equip: "Dumbbell", feel: "Moderate" }
+    ],
+    "Hamstrings": [
+      { name: "Romanian Deadlift", equip: "Barbell", feel: "Heavy" },
+      { name: "Dumbbell Romanian Deadlift", equip: "Dumbbell", feel: "Moderate" },
+      { name: "Lying Leg Curl", equip: "Machine", feel: "Joint-Friendly" },
+      { name: "Seated Leg Curl", equip: "Machine", feel: "Joint-Friendly" },
+      { name: "Good Mornings", equip: "Barbell", feel: "Moderate" },
+      { name: "Single-Leg Dumbbell RDL", equip: "Dumbbell", feel: "Joint-Friendly" }
+    ],
+    "Glutes": [
+      { name: "Barbell Hip Thrust", equip: "Barbell", feel: "Heavy" },
+      { name: "Glute Bridge", equip: "Bodyweight", feel: "Joint-Friendly" },
+      { name: "Cable Pull-Through", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Step-Ups", equip: "Dumbbell", feel: "Joint-Friendly" },
+      { name: "Kettlebell Swing", equip: "Dumbbell", feel: "Moderate" },
+      { name: "Sumo Squat", equip: "Dumbbell", feel: "Moderate" }
+    ],
+    "Calves": [
+      { name: "Standing Calf Raises", equip: "Machine", feel: "Moderate" },
+      { name: "Seated Calf Raises", equip: "Machine", feel: "Joint-Friendly" },
+      { name: "Leg Press Calf Raises", equip: "Machine", feel: "Joint-Friendly" },
+      { name: "Single-Leg Dumbbell Calf Raise", equip: "Dumbbell", feel: "Joint-Friendly" },
+      { name: "Smith Machine Calf Raise", equip: "Machine", feel: "Moderate" }
+    ],
+
+    // --- PULL & CORE (Back, Lats, Traps, Biceps, Abdominals) ---
+    "Back": [
+      { name: "Barbell Row", equip: "Barbell", feel: "Heavy" },
+      { name: "Seated Cable Row", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Chest-Supported Dumbbell Row", equip: "Dumbbell", feel: "Joint-Friendly" },
+      { name: "Single-Arm Dumbbell Row", equip: "Dumbbell", feel: "Moderate" },
+      { name: "T-Bar Row", equip: "Machine", feel: "Heavy" },
+      { name: "Face Pulls", equip: "Cable", feel: "Joint-Friendly" }
+    ],
+    "Lats": [
+      { name: "Lat Pulldown", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Pull-Ups", equip: "Bodyweight", feel: "Heavy" },
+      { name: "Neutral-Grip Lat Pulldown", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Straight-Arm Cable Pulldown", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Assisted Pull-Ups", equip: "Machine", feel: "Joint-Friendly" },
+      { name: "Dumbbell Pullover", equip: "Dumbbell", feel: "Moderate" }
+    ],
+    "Traps": [
+      { name: "Dumbbell Shrugs", equip: "Dumbbell", feel: "Joint-Friendly" },
+      { name: "Barbell Shrugs", equip: "Barbell", feel: "Heavy" },
+      { name: "Cable Shrugs", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Dumbbell Upright Row", equip: "Dumbbell", feel: "Moderate" },
+      { name: "Incline Trap Y-Raises", equip: "Dumbbell", feel: "Joint-Friendly" }
+    ],
+    "Biceps": [
+      { name: "EZ-Bar Curl", equip: "Barbell", feel: "Moderate" },
+      { name: "Dumbbell Hammer Curl", equip: "Dumbbell", feel: "Joint-Friendly" },
+      { name: "Incline Dumbbell Curl", equip: "Dumbbell", feel: "Moderate" },
+      { name: "Cable Bicep Curl", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Preacher Curl", equip: "Machine", feel: "Joint-Friendly" },
+      { name: "Concentration Curl", equip: "Dumbbell", feel: "Joint-Friendly" }
+    ],
+    "Abdominals": [
+      { name: "Cable Crunch", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Hanging Knee Raises", equip: "Bodyweight", feel: "Moderate" },
+      { name: "Ab Wheel Rollout", equip: "Bodyweight", feel: "Heavy" },
+      { name: "Plank (Weighted / Timed)", equip: "Bodyweight", feel: "Joint-Friendly" },
+      { name: "Dead Bug", equip: "Bodyweight", feel: "Joint-Friendly" },
+      { name: "Pallof Press", equip: "Cable", feel: "Joint-Friendly" },
+      { name: "Russian Twists", equip: "Dumbbell", feel: "Moderate" }
+    ]
+  };
+
+  const SPLIT_ORDER = ["push", "legs", "pull"];
+
+  const ROTATION_SPLITS = {
+    push: {
+      key: "push",
+      label: "Push",
+      musclesLabel: "Chest · Shoulders · Triceps · Forearms",
+      muscles: ["Chest", "Shoulders", "Triceps", "Forearms"],
+      weeks: {
+        1: [
+          { name: "Barbell Bench Press", muscle: "Chest", superset_group: "A", warmup_sets: 1, working_sets: 3 },
+          { name: "Dumbbell Lateral Raises", muscle: "Shoulders", superset_group: "A", warmup_sets: 0, working_sets: 3 },
+          { name: "Incline Dumbbell Press", muscle: "Chest", superset_group: "B", warmup_sets: 1, working_sets: 3 },
+          { name: "Rope Tricep Pushdown", muscle: "Triceps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Seated Dumbbell Shoulder Press", muscle: "Shoulders", superset_group: "C", warmup_sets: 0, working_sets: 3 },
+          { name: "Farmer's Walk", muscle: "Forearms", superset_group: "C", warmup_sets: 0, working_sets: 3 }
+        ],
+        2: [
+          { name: "Incline Barbell Press", muscle: "Chest", superset_group: "A", warmup_sets: 1, working_sets: 3 },
+          { name: "Cable Lateral Raises", muscle: "Shoulders", superset_group: "A", warmup_sets: 0, working_sets: 3 },
+          { name: "Flat Dumbbell Bench Press", muscle: "Chest", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Overhead Cable Tricep Extension", muscle: "Triceps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Arnold Press", muscle: "Shoulders", superset_group: "C", warmup_sets: 0, working_sets: 3 },
+          { name: "Reverse Barbell Curl", muscle: "Forearms", superset_group: "C", warmup_sets: 0, working_sets: 3 }
+        ],
+        3: [
+          { name: "Machine Chest Press", muscle: "Chest", superset_group: "A", warmup_sets: 1, working_sets: 3 },
+          { name: "Rear Delt Cable Fly", muscle: "Shoulders", superset_group: "A", warmup_sets: 0, working_sets: 3 },
+          { name: "Cable Chest Fly", muscle: "Chest", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Dumbbell Overhead Tricep Extension", muscle: "Triceps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Machine Shoulder Press", muscle: "Shoulders", superset_group: "C", warmup_sets: 0, working_sets: 3 },
+          { name: "Dumbbell Wrist Curls", muscle: "Forearms", superset_group: "C", warmup_sets: 0, working_sets: 3 }
+        ]
+      }
+    },
+    legs: {
+      key: "legs",
+      label: "Legs",
+      musclesLabel: "Quadriceps · Hamstrings · Glutes · Calves",
+      muscles: ["Quadriceps", "Hamstrings", "Glutes", "Calves"],
+      weeks: {
+        1: [
+          { name: "Barbell Back Squat", muscle: "Quadriceps", superset_group: "A", warmup_sets: 2, working_sets: 3 },
+          { name: "Lying Leg Curl", muscle: "Hamstrings", superset_group: "A", warmup_sets: 0, working_sets: 3 },
+          { name: "Romanian Deadlift", muscle: "Hamstrings", superset_group: "B", warmup_sets: 1, working_sets: 3 },
+          { name: "Walking Lunges", muscle: "Quadriceps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Barbell Hip Thrust", muscle: "Glutes", superset_group: "C", warmup_sets: 0, working_sets: 3 },
+          { name: "Standing Calf Raises", muscle: "Calves", superset_group: "C", warmup_sets: 0, working_sets: 3 }
+        ],
+        2: [
+          { name: "Hack Squat", muscle: "Quadriceps", superset_group: "A", warmup_sets: 1, working_sets: 3 },
+          { name: "Seated Leg Curl", muscle: "Hamstrings", superset_group: "A", warmup_sets: 0, working_sets: 3 },
+          { name: "Bulgarian Split Squat", muscle: "Quadriceps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Dumbbell Romanian Deadlift", muscle: "Hamstrings", superset_group: "B", warmup_sets: 1, working_sets: 3 },
+          { name: "Cable Pull-Through", muscle: "Glutes", superset_group: "C", warmup_sets: 0, working_sets: 3 },
+          { name: "Seated Calf Raises", muscle: "Calves", superset_group: "C", warmup_sets: 0, working_sets: 3 }
+        ],
+        3: [
+          { name: "Leg Press", muscle: "Quadriceps", superset_group: "A", warmup_sets: 1, working_sets: 3 },
+          { name: "Seated Leg Curl", muscle: "Hamstrings", superset_group: "A", warmup_sets: 0, working_sets: 3 },
+          { name: "Goblet Squat", muscle: "Quadriceps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Step-Ups", muscle: "Glutes", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Leg Extension", muscle: "Quadriceps", superset_group: "C", warmup_sets: 0, working_sets: 3 },
+          { name: "Leg Press Calf Raises", muscle: "Calves", superset_group: "C", warmup_sets: 0, working_sets: 3 }
+        ]
+      }
+    },
+    pull: {
+      key: "pull",
+      label: "Pull & Core",
+      musclesLabel: "Back · Lats · Traps · Biceps · Abdominals",
+      muscles: ["Back", "Lats", "Traps", "Biceps", "Abdominals"],
+      weeks: {
+        1: [
+          { name: "Barbell Row", muscle: "Back", superset_group: "A", warmup_sets: 1, working_sets: 3 },
+          { name: "Lat Pulldown", muscle: "Lats", superset_group: "A", warmup_sets: 1, working_sets: 3 },
+          { name: "EZ-Bar Curl", muscle: "Biceps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Dumbbell Shrugs", muscle: "Traps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Face Pulls", muscle: "Back", superset_group: "C", warmup_sets: 0, working_sets: 3 },
+          { name: "Cable Crunch", muscle: "Abdominals", superset_group: "C", warmup_sets: 0, working_sets: 3 }
+        ],
+        2: [
+          { name: "Seated Cable Row", muscle: "Back", superset_group: "A", warmup_sets: 1, working_sets: 3 },
+          { name: "Pull-Ups", muscle: "Lats", superset_group: "A", warmup_sets: 0, working_sets: 3 },
+          { name: "Incline Dumbbell Curl", muscle: "Biceps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Barbell Shrugs", muscle: "Traps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Dumbbell Hammer Curl", muscle: "Biceps", superset_group: "C", warmup_sets: 0, working_sets: 3 },
+          { name: "Hanging Knee Raises", muscle: "Abdominals", superset_group: "C", warmup_sets: 0, working_sets: 3 }
+        ],
+        3: [
+          { name: "Chest-Supported Dumbbell Row", muscle: "Back", superset_group: "A", warmup_sets: 1, working_sets: 3 },
+          { name: "Neutral-Grip Lat Pulldown", muscle: "Lats", superset_group: "A", warmup_sets: 0, working_sets: 3 },
+          { name: "Preacher Curl", muscle: "Biceps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Cable Shrugs", muscle: "Traps", superset_group: "B", warmup_sets: 0, working_sets: 3 },
+          { name: "Straight-Arm Cable Pulldown", muscle: "Lats", superset_group: "C", warmup_sets: 0, working_sets: 3 },
+          { name: "Pallof Press", muscle: "Abdominals", superset_group: "C", warmup_sets: 0, working_sets: 3 }
+        ]
+      }
+    }
+  };
+
+  function getAllLibraryExercises() {
+    const out = [];
+    Object.entries(EXERCISE_LIBRARY).forEach(([muscle, list]) => {
+      list.forEach((item) => out.push({ ...item, muscle }));
+    });
+    return out;
+  }
+
+  function findExerciseMeta(exName) {
+    const target = String(exName || "").trim().toLowerCase();
+    if (!target) return null;
+    for (const [muscle, list] of Object.entries(EXERCISE_LIBRARY)) {
+      const exact = list.find((x) => x.name.toLowerCase() === target);
+      if (exact) return { ...exact, muscle };
+    }
+    // Partial keyword fallback so legacy names like "Bench Press" or "Squat" still map cleanly
+    const keywordMap = [
+      ["bench", "Chest"], ["chest", "Chest"], ["fly", "Chest"], ["push-up", "Chest"], ["dip", "Chest"],
+      ["shoulder", "Shoulders"], ["lateral", "Shoulders"], ["overhead press", "Shoulders"], ["arnold", "Shoulders"], ["delt", "Shoulders"],
+      ["tricep", "Triceps"], ["skull", "Triceps"], ["pushdown", "Triceps"],
+      ["wrist", "Forearms"], ["farmer", "Forearms"], ["forearm", "Forearms"], ["reverse", "Forearms"], ["hang", "Forearms"],
+      ["squat", "Quadriceps"], ["leg press", "Quadriceps"], ["lunge", "Quadriceps"], ["leg ext", "Quadriceps"],
+      ["rdl", "Hamstrings"], ["romanian", "Hamstrings"], ["leg curl", "Hamstrings"], ["hamstring", "Hamstrings"], ["good morning", "Hamstrings"],
+      ["hip thrust", "Glutes"], ["glute", "Glutes"], ["pull-through", "Glutes"], ["step-up", "Glutes"], ["swing", "Glutes"],
+      ["calf", "Calves"], ["calves", "Calves"],
+      ["pulldown", "Lats"], ["pull-up", "Lats"], ["pullover", "Lats"], ["lat", "Lats"],
+      ["row", "Back"], ["face pull", "Back"], ["deadlift", "Back"],
+      ["shrug", "Traps"], ["trap", "Traps"], ["upright", "Traps"],
+      ["curl", "Biceps"], ["bicep", "Biceps"],
+      ["crunch", "Abdominals"], ["plank", "Abdominals"], ["ab ", "Abdominals"], ["pallof", "Abdominals"], ["knee raise", "Abdominals"], ["dead bug", "Abdominals"], ["twist", "Abdominals"]
+    ];
+    for (const [kw, muscle] of keywordMap) {
+      if (target.includes(kw)) return { name: exName, muscle, equip: "Custom", feel: "Moderate" };
+    }
+    return { name: exName, muscle: "Chest", equip: "Custom", feel: "Moderate" };
+  }
+
+  const COMMON_EXERCISES = getAllLibraryExercises().map((x) => x.name);
 
   const METRIC_META = {
     weight_lbs: { label: "Weight", unit: "lbs", color: "#10b981" },
@@ -85,7 +323,17 @@
     selectedMetric: "weight_lbs",
     selectedDays: 90,
     bodyChart: null,
-    workoutChart: null
+    workoutChart: null,
+    rotation: {
+      split: "push",
+      week: 1,
+      jointFriendly: false,
+      autoSplit: "push",
+      autoWeek: 1,
+      previewExercises: [],
+      initializedFromHistory: false
+    },
+    swapContext: null // { mode: "preview" | "active", indexOrId: ... }
   };
 
   const $ = (id) => document.getElementById(id);
@@ -167,8 +415,11 @@
           group_id: "grp-1",
           workout_date: fmtDate(now - 4 * day),
           title: "Upper Push/Pull Supersets",
+          split_key: "push",
+          rotation_week: 1,
           duration_min: 48,
           notes: "Great rotation pace",
+          cardio: [{ activity: "Pickleball", minutes: 60, intensity: "Moderate", notes: "4 games doubles" }],
           created_at: new Date(now - 4 * day).toISOString(),
           sets: [
             { id: "ws-1", exercise: "Bench Press", exercise_order: 1, superset_group: "A", set_number: 1, is_warmup: true, reps: 12, weight_lbs: 135 },
@@ -260,6 +511,7 @@
               title: s.title,
               duration_min: s.duration_min,
               created_at: s.created_at,
+              cardio: s.cardio || [],
               working_sets: (s.sets || []).filter((x) => !x.is_warmup).length
             }));
           return { ...g, scheduled_template_name: st?.name || null, members, recent_activity };
@@ -351,8 +603,11 @@
         group_id: params.p_group_id || null,
         workout_date: params.p_workout_date,
         title: params.p_title || "Workout",
+        split_key: params.p_split_key || null,
+        rotation_week: params.p_rotation_week || null,
         duration_min: params.p_duration_min || null,
         notes: params.p_notes || null,
+        cardio: Array.isArray(params.p_cardio) ? params.p_cardio : [],
         created_at: new Date().toISOString(),
         sets: (params.p_sets || []).map((s) => ({ ...s, id: uid() }))
       };
@@ -737,6 +992,7 @@
     state.activePin = null;
     state.user = null;
     state.activeWorkout = null;
+    state.rotation.initializedFromHistory = false;
     state.pinInput = "";
     localStorage.removeItem(STORAGE_PIN_KEY);
     renderPinDots();
@@ -1021,24 +1277,31 @@
     return sets;
   }
 
-  function startWorkoutFromTemplate(tpl) {
+  function startWorkoutFromTemplate(tpl, opts = {}) {
     const defRest = Number(state.user?.default_rest_sec) || 90;
-    const exercises = (tpl?.exercises || []).map((ex) => ({
-      id: uid(),
-      name: ex.name,
-      superset_group: ex.superset_group || "",
-      rest_sec: Number(ex.rest_sec) || defRest,
-      sets: buildExerciseSetsFromSpec(ex.name, ex.warmup_sets || 0, ex.working_sets || 3)
-    }));
+    const exercises = (tpl?.exercises || []).map((ex) => {
+      const meta = findExerciseMeta(ex.name);
+      return {
+        id: uid(),
+        name: ex.name,
+        muscle: ex.muscle || meta?.muscle || "Chest",
+        superset_group: ex.superset_group || "",
+        rest_sec: Number(ex.rest_sec) || defRest,
+        sets: buildExerciseSetsFromSpec(ex.name, ex.warmup_sets || 0, ex.working_sets || 3)
+      };
+    });
 
     state.activeWorkout = {
       title: tpl ? tpl.name : "Custom Workout",
       workout_date: todayLocalISO(),
-      template_id: tpl ? tpl.id : null,
+      template_id: tpl && tpl.id ? tpl.id : null,
       group_id: tpl ? (tpl.group_id || null) : null,
+      split_key: opts.split_key || null,
+      rotation_week: opts.rotation_week || null,
       started_at: Date.now(),
       notes: "",
-      supersetStartOrder: {}, // e.g. { A: 0 } or { A: 1 } for partner A1/A2 start station
+      cardio: Array.isArray(opts.cardio) ? opts.cardio : [],
+      supersetStartOrder: {},
       exercises
     };
 
@@ -1081,6 +1344,269 @@
     return blocks;
   }
 
+  // ============================================================
+  // v3 ROTATING SCHEDULE ENGINE, QUICK SWAP & CARDIO ADD-ONS
+  // ============================================================
+  function detectNextRotationFromHistory() {
+    const splitSessions = state.sessions.filter((s) => s.split_key && ROTATION_SPLITS[s.split_key]);
+    if (!splitSessions.length) {
+      return { split: "push", week: 1, lastLabel: "Starting fresh on Push (Wk 1)" };
+    }
+    const last = splitSessions[0];
+    const idx = SPLIT_ORDER.indexOf(last.split_key);
+    const nextIdx = (idx + 1) % SPLIT_ORDER.length;
+    const nextSplit = SPLIT_ORDER[nextIdx];
+    const lastWeek = Number(last.rotation_week) || 1;
+    // Advance rotation week after completing Pull & Core (end of the 3-day cycle)
+    const nextWeek = nextIdx === 0 ? ((lastWeek % 3) + 1) : lastWeek;
+    return {
+      split: nextSplit,
+      week: nextWeek,
+      lastLabel: `Last: ${ROTATION_SPLITS[last.split_key].label} Wk ${lastWeek} (${formatDateShort(last.workout_date).replace(/, \d{4}$/, "")})`
+    };
+  }
+
+  function pickJointFriendlyReplacement(exName, muscle, excludeNames) {
+    const pool = EXERCISE_LIBRARY[muscle] || [];
+    const current = pool.find((x) => x.name.toLowerCase() === exName.toLowerCase());
+    if (current && current.feel === "Joint-Friendly") return current.name;
+    const jf = pool.find((x) => x.feel === "Joint-Friendly" && !excludeNames.has(x.name.toLowerCase()));
+    return jf ? jf.name : exName;
+  }
+
+  function buildRotationPreview(shuffle = false) {
+    const splitCfg = ROTATION_SPLITS[state.rotation.split] || ROTATION_SPLITS.push;
+    const wk = state.rotation.week || 1;
+    const base = splitCfg.weeks[wk] || splitCfg.weeks[1];
+    const defRest = Number(state.user?.default_rest_sec) || 90;
+    const used = new Set();
+
+    state.rotation.previewExercises = base.map((item) => {
+      let chosenName = item.name;
+      const pool = EXERCISE_LIBRARY[item.muscle] || [];
+
+      if (shuffle && pool.length > 1) {
+        let candidates = pool.filter((x) => !used.has(x.name.toLowerCase()));
+        if (state.rotation.jointFriendly) {
+          const jfCand = candidates.filter((x) => x.feel === "Joint-Friendly");
+          if (jfCand.length) candidates = jfCand;
+        }
+        if (candidates.length) {
+          chosenName = candidates[Math.floor(Math.random() * candidates.length)].name;
+        }
+      } else if (state.rotation.jointFriendly) {
+        chosenName = pickJointFriendlyReplacement(chosenName, item.muscle, used);
+      }
+
+      used.add(chosenName.toLowerCase());
+      return {
+        name: chosenName,
+        muscle: item.muscle,
+        superset_group: item.superset_group,
+        warmup_sets: item.warmup_sets,
+        working_sets: item.working_sets,
+        rest_sec: defRest
+      };
+    });
+  }
+
+  function renderRotationCard() {
+    const auto = detectNextRotationFromHistory();
+    state.rotation.autoSplit = auto.split;
+    state.rotation.autoWeek = auto.week;
+
+    if (!state.rotation.initializedFromHistory) {
+      state.rotation.split = auto.split;
+      state.rotation.week = auto.week;
+      state.rotation.initializedFromHistory = true;
+      buildRotationPreview(false);
+    } else if (!state.rotation.previewExercises.length) {
+      buildRotationPreview(false);
+    }
+
+    const splitCfg = ROTATION_SPLITS[state.rotation.split] || ROTATION_SPLITS.push;
+    $("rot-next-hint").textContent = auto.lastLabel;
+    const isUpNext = state.rotation.split === auto.split && state.rotation.week === auto.week;
+    $("rot-upnext-badge").textContent = isUpNext
+      ? `UP NEXT · WK ${auto.week}`
+      : `NEXT: ${ROTATION_SPLITS[auto.split].label.toUpperCase()} WK ${auto.week}`;
+    $("rot-upnext-badge").className = `pill ${isUpNext ? "pill-green" : "pill-blue"}`;
+
+    $("rot-muscles-caption").textContent = splitCfg.musclesLabel;
+    document.querySelectorAll("#rot-split-tabs .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.split === state.rotation.split);
+    });
+    document.querySelectorAll("#rot-week-pills .pill-btn").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.rweek) === state.rotation.week);
+    });
+    $("btn-rot-joint-toggle").classList.toggle("active", state.rotation.jointFriendly);
+
+    // Group preview exercises into Superset pairs
+    const pairMap = new Map();
+    const pairs = [];
+    state.rotation.previewExercises.forEach((ex, idx) => {
+      const ss = ex.superset_group || "SINGLE";
+      if (!pairMap.has(ss)) {
+        const obj = { ss, items: [] };
+        pairMap.set(ss, obj);
+        pairs.push(obj);
+      }
+      pairMap.get(ss).items.push({ ex, idx });
+    });
+
+    $("rot-preview-list").innerHTML = pairs.map((p) => `
+      <div class="rot-pair-box" data-ss="${escapeHtml(p.ss)}">
+        <div class="rot-pair-head">Superset ${escapeHtml(p.ss)} · Rotate Stations</div>
+        ${p.items.map(({ ex, idx }, i) => {
+          const meta = findExerciseMeta(ex.name);
+          const feelTag = meta?.feel === "Joint-Friendly" ? "🛡️ Joint-Friendly" : `${meta?.equip || "Lift"}`;
+          return `
+            <div class="rot-ex-line">
+              <div style="min-width:0;">
+                <div class="rot-ex-name">
+                  <span class="station-tag ${i % 2 === 1 ? "s2" : ""}">${escapeHtml(p.ss)}${i + 1}</span>
+                  ${escapeHtml(ex.name)}
+                </div>
+                <div class="rot-ex-meta">${escapeHtml(ex.muscle)} · ${feelTag} · ${ex.warmup_sets ? `${ex.warmup_sets}W + ` : ""}${ex.working_sets} sets</div>
+              </div>
+              <button type="button" class="swap-mini-btn" data-swap-preview="${idx}" title="Replace exercise">⇄ Swap</button>
+            </div>`;
+        }).join("")}
+      </div>`).join("");
+  }
+
+  function openSwapModal(context) {
+    state.swapContext = context;
+    let currentName = "";
+    let currentMuscle = "Chest";
+
+    if (context.mode === "preview") {
+      const item = state.rotation.previewExercises[context.idx];
+      if (!item) return;
+      currentName = item.name;
+      currentMuscle = item.muscle || findExerciseMeta(item.name)?.muscle || "Chest";
+    } else if (context.mode === "active") {
+      const ex = state.activeWorkout?.exercises.find((x) => x.id === context.exId);
+      if (!ex) return;
+      currentName = ex.name;
+      currentMuscle = ex.muscle || findExerciseMeta(ex.name)?.muscle || "Chest";
+    }
+
+    $("swap-modal-title").textContent = `Swap: ${currentName}`;
+    $("swap-modal-sub").textContent = `Pick an alternative for ${currentMuscle} (or switch muscle group)`;
+
+    // Populate muscle dropdown
+    const mSel = $("swap-muscle-select");
+    mSel.innerHTML = Object.keys(EXERCISE_LIBRARY)
+      .map((m) => `<option value="${escapeHtml(m)}" ${m === currentMuscle ? "selected" : ""}>${escapeHtml(m)}</option>`)
+      .join("");
+
+    $("swap-feel-select").value = "all";
+    $("swap-custom-input").value = "";
+    renderSwapOptions(currentName);
+    $("swap-modal").classList.remove("hidden");
+  }
+
+  function renderSwapOptions(currentName = "") {
+    const muscle = $("swap-muscle-select").value;
+    const filter = $("swap-feel-select").value;
+    const pool = EXERCISE_LIBRARY[muscle] || [];
+
+    const filtered = pool.filter((item) => {
+      if (filter === "all") return true;
+      if (filter === "Joint-Friendly") return item.feel === "Joint-Friendly";
+      return item.equip === filter;
+    });
+
+    const box = $("swap-options-list");
+    if (!filtered.length) {
+      box.innerHTML = `<div class="empty-state">No exercises match that filter for ${escapeHtml(muscle)}. Try "All Options".</div>`;
+      return;
+    }
+
+    box.innerHTML = filtered.map((item) => {
+      const isCur = item.name.toLowerCase() === String(currentName || "").toLowerCase();
+      const prev = getLastExerciseSets(item.name);
+      const prevText = prev.length ? `Last: ${prev[0].weight_lbs}×${prev[0].reps}` : "Never logged";
+      const feelBadge = item.feel === "Joint-Friendly"
+        ? `<span class="pill pill-green">🛡️ Joint-Friendly</span>`
+        : item.feel === "Heavy"
+        ? `<span class="pill pill-amber">Heavy</span>`
+        : `<span class="pill pill-blue">${escapeHtml(item.feel)}</span>`;
+      return `
+        <button type="button" class="swap-option ${isCur ? "is-current" : ""}" data-pick-swap="${escapeHtml(item.name)}" data-pick-muscle="${escapeHtml(muscle)}">
+          <div>
+            <div style="font-weight:700; font-size:0.9rem;">${escapeHtml(item.name)} ${isCur ? "(Current)" : ""}</div>
+            <div class="small muted">${escapeHtml(item.equip)} · ${prevText}</div>
+          </div>
+          ${feelBadge}
+        </button>`;
+    }).join("");
+  }
+
+  function applyExerciseSwap(newName, newMuscle) {
+    const cleanName = String(newName || "").trim();
+    if (!cleanName || !state.swapContext) return;
+    const muscle = newMuscle || findExerciseMeta(cleanName)?.muscle || "Chest";
+
+    if (state.swapContext.mode === "preview") {
+      const item = state.rotation.previewExercises[state.swapContext.idx];
+      if (item) {
+        item.name = cleanName;
+        item.muscle = muscle;
+      }
+      renderRotationCard();
+      showToast(`Swapped to ${cleanName}`);
+    } else if (state.swapContext.mode === "active" && state.activeWorkout) {
+      const ex = state.activeWorkout.exercises.find((x) => x.id === state.swapContext.exId);
+      if (ex) {
+        ex.name = cleanName;
+        ex.muscle = muscle;
+        // Update uncompleted working sets with last logged numbers for the replacement lift
+        const prev = getLastExerciseSets(cleanName);
+        let workIdx = 0;
+        ex.sets.forEach((st) => {
+          if (!st.is_warmup) {
+            if (!st.done) {
+              const ref = prev[workIdx] || prev[prev.length - 1] || null;
+              st.weight_lbs = ref ? ref.weight_lbs : "";
+              st.reps = ref ? ref.reps : "";
+            }
+            workIdx++;
+          } else if (!st.done && prev[0]) {
+            st.weight_lbs = Math.round((prev[0].weight_lbs * 0.5) / 5) * 5;
+          }
+        });
+        saveDraftWorkout();
+        renderActiveWorkoutView();
+        showToast(`Swapped to ${cleanName}!`);
+      }
+    }
+
+    $("swap-modal").classList.add("hidden");
+    state.swapContext = null;
+  }
+
+  function renderActiveCardioList() {
+    const list = $("active-cardio-list");
+    const items = state.activeWorkout?.cardio || [];
+    if (!items.length) {
+      list.innerHTML = `<div class="small muted">No cardio attached yet. Tap <strong>+ Add Cardio</strong> to log Pickleball or any cardio with this workout.</div>`;
+      return;
+    }
+    list.innerHTML = items.map((c, idx) => `
+      <div class="list-item">
+        <div>
+          <div class="item-title">
+            <span>🏓 ${escapeHtml(c.activity)}</span>
+            <span class="pill pill-green">${c.minutes} min · ${escapeHtml(c.intensity || "Moderate")}</span>
+          </div>
+          ${c.notes ? `<div class="item-sub">${escapeHtml(c.notes)}</div>` : ""}
+        </div>
+        <button type="button" class="del-btn" data-del-active-cardio="${idx}" title="Remove cardio">✕</button>
+      </div>`).join("");
+  }
+
   function renderActiveWorkoutView() {
     clearInterval(state.elapsedInterval);
     const hasActive = Boolean(state.activeWorkout);
@@ -1093,6 +1619,7 @@
     $("active-workout-title").value = state.activeWorkout.title;
     $("active-workout-date").value = state.activeWorkout.workout_date;
     $("active-workout-notes").value = state.activeWorkout.notes || "";
+    renderActiveCardioList();
     updateElapsedClock();
     state.elapsedInterval = setInterval(updateElapsedClock, 1000);
 
@@ -1151,6 +1678,7 @@
             <div class="block-sub">${prevSummary} · Rest ${ex.rest_sec}s</div>
           </div>
           <div class="btn-row">
+            <button type="button" class="swap-mini-btn" data-act="swap-active" data-ex="${ex.id}" title="Swap exercise">⇄ Swap</button>
             <select class="compact-select" data-act="change-ss" data-ex="${ex.id}" title="Pair into Superset" style="padding:4px 6px; font-size:0.76rem;">
               <option value="" ${!ex.superset_group ? "selected" : ""}>Single</option>
               <option value="A" ${ex.superset_group === "A" ? "selected" : ""}>SS A</option>
@@ -1182,7 +1710,11 @@
       return { ex: rawItems[origIdx], stationNum: origIdx + 1 };
     });
 
-    const headerNames = rawItems.map((ex, i) => `<span class="station-tag ${i % 2 === 1 ? "s2" : ""}">${code}${i + 1}</span>${escapeHtml(ex.name)}`).join(" &nbsp;+&nbsp; ");
+    const stationsBarHtml = rawItems.map((ex, i) => `
+      <div class="ss-station-row">
+        <span><span class="station-tag ${i % 2 === 1 ? "s2" : ""}">${code}${i + 1}</span><strong>${escapeHtml(ex.name)}</strong> <span class="muted">(${escapeHtml(ex.muscle || findExerciseMeta(ex.name)?.muscle || "")})</span></span>
+        <button type="button" class="swap-mini-btn" data-act="swap-active" data-ex="${ex.id}" title="Swap ${escapeHtml(ex.name)}">⇄ Swap</button>
+      </div>`).join("");
     const restSec = rawItems[0]?.rest_sec || Number(state.user?.default_rest_sec) || 90;
 
     // Warm-up sets section (if any exercise in superset has warm-ups)
@@ -1252,7 +1784,7 @@
               <span class="pill pill-blue">SUPERSET ${escapeHtml(code)}</span>
               <span class="small muted">Rest ${restSec}s after round</span>
             </div>
-            <div class="block-sub" style="margin-top:5px;">${headerNames}</div>
+            <div class="ss-stations-bar">${stationsBarHtml}</div>
           </div>
           <button type="button" class="btn btn-ghost btn-xs" data-act="unlink-ss" data-ss="${escapeHtml(code)}">Unlink</button>
         </div>
@@ -1341,8 +1873,9 @@
       });
     });
 
-    if (!setsPayload.length) {
-      return showToast("Check off (✓) at least one completed set before finishing.", true);
+    const cardioPayload = Array.isArray(w.cardio) ? w.cardio : [];
+    if (!setsPayload.length && !cardioPayload.length) {
+      return showToast("Check off (✓) at least one set or add cardio before finishing.", true);
     }
 
     const durationMin = Math.max(1, Math.round((Date.now() - w.started_at) / 60000));
@@ -1359,7 +1892,10 @@
         p_group_id: w.group_id || null,
         p_duration_min: durationMin,
         p_notes: (w.notes || "").trim() || null,
-        p_sets: setsPayload
+        p_sets: setsPayload,
+        p_cardio: cardioPayload,
+        p_split_key: w.split_key || null,
+        p_rotation_week: w.rotation_week || null
       });
 
       state.activeWorkout = null;
@@ -1406,6 +1942,7 @@
   }
 
   function renderWorkoutLauncher() {
+    renderRotationCard();
     // Group lined-up workouts
     const lineupBox = $("group-lineup-container");
     const scheduledGroups = state.groups.filter((g) => g.scheduled_template_id);
@@ -1579,7 +2116,7 @@
         ? g.recent_activity.slice(0, 6).map((a) => `
             <div class="item-sub">
               <strong>${escapeHtml(a.display_name)}</strong> · ${escapeHtml(a.title)}
-              (${a.working_sets} sets${a.duration_min ? ` · ${a.duration_min}m` : ""}) — ${formatDateShort(a.workout_date).replace(/, \d{4}$/, "")}
+              (${a.working_sets} sets${Array.isArray(a.cardio) && a.cardio.length ? ` + 🏓 ${a.cardio.map((c) => `${c.activity} ${c.minutes}m`).join(", ")}` : ""}${a.duration_min ? ` · ${a.duration_min}m` : ""}) — ${formatDateShort(a.workout_date).replace(/, \d{4}$/, "")}
             </div>`).join("")
         : `<div class="item-sub">No recent group workouts yet.</div>`;
 
@@ -1674,17 +2211,17 @@
             <div>
               <div class="item-title">
                 <span>${escapeHtml(s.title)}</span>
-                <span class="pill pill-blue">${workSets.length} work sets</span>
+                ${workSets.length ? `<span class="pill pill-blue">${workSets.length} work sets</span>` : ""}
+                ${(s.cardio || []).map((c) => `<span class="pill pill-green">🏓 ${escapeHtml(c.activity)} ${c.minutes}m</span>`).join("")}
               </div>
               <div class="item-sub">${formatDateShort(s.workout_date)}${s.duration_min ? ` · ${s.duration_min} min` : ""} · Vol: ${Math.round(vol).toLocaleString()} lbs</div>
               ${s.notes ? `<div class="item-sub">${escapeHtml(s.notes)}</div>` : ""}
             </div>
             <button type="button" class="del-btn" data-del-session="${s.id}" title="Delete session">✕</button>
           </div>
-          <div class="session-sets-preview">${exLines}</div>
-          <div class="btn-row" style="margin-top:8px;">
-            <button type="button" class="btn btn-ghost btn-xs" data-session-to-tpl="${s.id}">Save as Template</button>
-          </div>
+          ${exLines ? `<div class="session-sets-preview">${exLines}</div>` : ""}
+          ${(s.cardio || []).length ? `<div class="session-sets-preview">${s.cardio.map((c) => `<div>🏓 <strong>${escapeHtml(c.activity)}</strong>: ${c.minutes} min (${escapeHtml(c.intensity || "Moderate")})${c.notes ? ` · ${escapeHtml(c.notes)}` : ""}</div>`).join("")}</div>` : ""}
+          ${workSets.length ? `<div class="btn-row" style="margin-top:8px;"><button type="button" class="btn btn-ghost btn-xs" data-session-to-tpl="${s.id}">Save as Template</button></div>` : ""}
         </div>`;
     }).join("");
   }
@@ -1796,6 +2333,16 @@
     $("sum-volume").textContent = `${Math.round(totalVol).toLocaleString()} lbs`;
     $("sum-fast-hours").textContent = `${Math.round(totalFastHours)}h`;
     $("sum-checkins").textContent = `${state.measurements.length}`;
+    let cardioMin = 0;
+    let cardioCount = 0;
+    state.sessions.forEach((s) => {
+      (s.cardio || []).forEach((c) => {
+        cardioMin += Number(c.minutes) || 0;
+        cardioCount++;
+      });
+    });
+    $("sum-cardio-min").textContent = cardioMin >= 60 ? `${(cardioMin / 60).toFixed(1)}h` : `${cardioMin}m`;
+    $("sum-cardio-count").textContent = `${cardioCount}`;
 
     // Monthly PR Schedule Info
     const info = getNextPRScheduleInfo();
@@ -1887,6 +2434,12 @@
       });
     });
 
+    state.sessions.forEach((s) => {
+      (s.cardio || []).forEach((c) => {
+        lines.push(["Cardio", s.workout_date, c.activity, `${c.minutes} min`, c.intensity || "Moderate", s.title, c.notes || ""]);
+      });
+    });
+
     state.prTests.forEach((p) => {
       lines.push(["Monthly PR", p.test_date, p.exercise, `${p.weight_lbs} lbs`, `${p.reps} reps`, `Est 1RM ${calcEst1RM(p.weight_lbs, p.reps)}`, p.notes || ""]);
     });
@@ -1896,7 +2449,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${(state.user?.display_name || "fitness").toLowerCase().replace(/\s+/g, "-")}-history-v2.csv`;
+    a.download = `${(state.user?.display_name || "fitness").toLowerCase().replace(/\s+/g, "-")}-history-v3.csv`;
     a.click();
     URL.revokeObjectURL(url);
     showToast("CSV downloaded!");
@@ -2223,6 +2776,7 @@
       state.activeWorkout.exercises.push({
         id: uid(),
         name,
+        muscle: findExerciseMeta(name)?.muscle || "Chest",
         superset_group: ss,
         rest_sec: restSec,
         sets: buildExerciseSetsFromSpec(name, warmups, workSets)
@@ -2286,6 +2840,11 @@
 
       const ex = state.activeWorkout.exercises.find((x) => x.id === el.dataset.ex);
       if (!ex) return;
+
+      if (act === "swap-active") {
+        openSwapModal({ mode: "active", exId: ex.id });
+        return;
+      }
 
       if (act === "del-ex") {
         if (!confirm(`Remove ${ex.name}?`)) return;
@@ -2599,7 +3158,188 @@
       } catch (err) { showToast(err.message, true); }
     });
 
+    // ---- v3 ROTATING SCHEDULE, SWAP MODAL & CARDIO EVENTS ----
+    $("rot-split-tabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      state.rotation.split = btn.dataset.split;
+      buildRotationPreview(false);
+      renderRotationCard();
+    });
+
+    $("rot-week-pills").addEventListener("click", (e) => {
+      const btn = e.target.closest(".pill-btn");
+      if (!btn) return;
+      state.rotation.week = Number(btn.dataset.rweek);
+      buildRotationPreview(false);
+      renderRotationCard();
+    });
+
+    $("btn-rot-joint-toggle").addEventListener("click", () => {
+      state.rotation.jointFriendly = !state.rotation.jointFriendly;
+      buildRotationPreview(false);
+      renderRotationCard();
+      showToast(state.rotation.jointFriendly ? "Joint-Friendly mode ON" : "Standard rotation restored");
+    });
+
+    $("btn-rot-shuffle").addEventListener("click", () => {
+      buildRotationPreview(true);
+      renderRotationCard();
+      showToast("Shuffled exercises for this split!");
+    });
+
+    $("rot-preview-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-swap-preview]");
+      if (!btn) return;
+      openSwapModal({ mode: "preview", idx: Number(btn.dataset.swapPreview) });
+    });
+
+    $("rot-cardio-enable").addEventListener("change", (e) => {
+      $("rot-cardio-fields").classList.toggle("hidden", !e.target.checked);
+    });
+
+    $("rot-cardio-presets").addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      document.querySelectorAll("#rot-cardio-presets .chip").forEach((c) => c.classList.remove("active"));
+      chip.classList.add("active");
+      $("rot-cardio-activity").value = chip.dataset.cact;
+    });
+
+    $("btn-start-rotation").addEventListener("click", () => {
+      const splitCfg = ROTATION_SPLITS[state.rotation.split] || ROTATION_SPLITS.push;
+      const title = `${splitCfg.label} · Wk ${state.rotation.week}${state.rotation.jointFriendly ? " (Joint-Friendly)" : ""}`;
+      const cardio = [];
+      if ($("rot-cardio-enable").checked) {
+        const act = $("rot-cardio-activity").value.trim() || "Pickleball";
+        const mins = Math.max(5, parseInt($("rot-cardio-min").value, 10) || 60);
+        const intensity = $("rot-cardio-intensity").value || "Moderate";
+        cardio.push({ activity: act, minutes: mins, intensity, notes: "" });
+      }
+      startWorkoutFromTemplate(
+        { id: null, name: title, group_id: state.groups[0]?.id || null, exercises: state.rotation.previewExercises },
+        { split_key: splitCfg.key, rotation_week: state.rotation.week, cardio }
+      );
+    });
+
+    $("btn-save-rotation-tpl").addEventListener("click", () => {
+      const splitCfg = ROTATION_SPLITS[state.rotation.split] || ROTATION_SPLITS.push;
+      switchWorkoutSubtab("templates");
+      openTemplateBuilder({
+        id: "",
+        name: `${splitCfg.label} · Wk ${state.rotation.week}`,
+        group_id: state.groups[0]?.id || "",
+        notes: `${splitCfg.musclesLabel} (Rotating Supersets)`,
+        exercises: state.rotation.previewExercises.map((x) => ({ ...x }))
+      });
+    });
+
+    // Standalone Cardio-Only Logger
+    $("btn-open-cardio-only").addEventListener("click", () => {
+      $("solo-cardio-date").value = todayLocalISO();
+      $("cardio-only-form").classList.toggle("hidden");
+    });
+    $("btn-cancel-cardio-only").addEventListener("click", () => $("cardio-only-form").classList.add("hidden"));
+
+    $("solo-cardio-presets").addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      document.querySelectorAll("#solo-cardio-presets .chip").forEach((c) => c.classList.remove("active"));
+      chip.classList.add("active");
+      $("solo-cardio-activity").value = chip.dataset.scact;
+    });
+
+    $("cardio-only-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const act = $("solo-cardio-activity").value.trim() || "Pickleball";
+      const mins = Math.max(5, parseInt($("solo-cardio-min").value, 10) || 60);
+      const intensity = $("solo-cardio-intensity").value || "Moderate";
+      const notes = $("solo-cardio-notes").value.trim() || null;
+      try {
+        await apiCall("save_workout_session", {
+          p_pin: state.activePin,
+          p_workout_date: $("solo-cardio-date").value || todayLocalISO(),
+          p_title: `${act} (Cardio)`,
+          p_template_id: null,
+          p_group_id: state.groups[0]?.id || null,
+          p_duration_min: mins,
+          p_notes: notes,
+          p_sets: [],
+          p_cardio: [{ activity: act, minutes: mins, intensity, notes: notes || "" }],
+          p_split_key: null,
+          p_rotation_week: null
+        });
+        $("cardio-only-form").classList.add("hidden");
+        $("solo-cardio-notes").value = "";
+        showToast(`Logged ${mins}m ${act}!`);
+        await refreshDashboard();
+        switchWorkoutSubtab("history");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    // Active Workout Cardio Add-On
+    $("btn-toggle-active-cardio").addEventListener("click", () => $("active-cardio-drawer").classList.toggle("hidden"));
+    $("btn-cancel-active-cardio").addEventListener("click", () => $("active-cardio-drawer").classList.add("hidden"));
+
+    $("active-cardio-presets").addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      document.querySelectorAll("#active-cardio-presets .chip").forEach((c) => c.classList.remove("active"));
+      chip.classList.add("active");
+      $("ac-activity").value = chip.dataset.acact;
+    });
+
+    $("btn-add-active-cardio").addEventListener("click", () => {
+      if (!state.activeWorkout) return;
+      const act = $("ac-activity").value.trim() || "Pickleball";
+      const mins = Math.max(5, parseInt($("ac-min").value, 10) || 60);
+      const intensity = $("ac-intensity").value || "Moderate";
+      const notes = $("ac-notes").value.trim();
+      state.activeWorkout.cardio = state.activeWorkout.cardio || [];
+      state.activeWorkout.cardio.push({ activity: act, minutes: mins, intensity, notes });
+      $("ac-notes").value = "";
+      $("active-cardio-drawer").classList.add("hidden");
+      saveDraftWorkout();
+      renderActiveCardioList();
+      showToast(`Attached ${mins}m ${act}!`);
+    });
+
+    $("active-cardio-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-del-active-cardio]");
+      if (!btn || !state.activeWorkout) return;
+      state.activeWorkout.cardio.splice(Number(btn.dataset.delActiveCardio), 1);
+      saveDraftWorkout();
+      renderActiveCardioList();
+    });
+
+    // Swap Exercise Modal Events
+    $("btn-close-swap").addEventListener("click", () => {
+      $("swap-modal").classList.add("hidden");
+      state.swapContext = null;
+    });
+    $("swap-modal").addEventListener("click", (e) => {
+      if (e.target.id === "swap-modal") {
+        $("swap-modal").classList.add("hidden");
+        state.swapContext = null;
+      }
+    });
+    $("swap-muscle-select").addEventListener("change", () => renderSwapOptions());
+    $("swap-feel-select").addEventListener("change", () => renderSwapOptions());
+    $("swap-options-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-pick-swap]");
+      if (!btn) return;
+      applyExerciseSwap(btn.dataset.pickSwap, btn.dataset.pickMuscle);
+    });
+    $("btn-swap-custom").addEventListener("click", () => {
+      const val = $("swap-custom-input").value.trim();
+      if (!val) return showToast("Type a custom exercise name first.", true);
+      applyExerciseSwap(val, $("swap-muscle-select").value);
+    });
+
     // Default dates
+    $("solo-cardio-date").value = todayLocalISO();
     $("m-date").value = todayLocalISO();
     $("pr-date").value = todayLocalISO();
   }
