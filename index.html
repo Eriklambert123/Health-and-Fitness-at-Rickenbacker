@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Iron & Fast" />
   <link rel="manifest" href="manifest.json" />
   <title>Iron &amp; Fast — Fitness Tracker</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -26,14 +26,12 @@
         <p class="muted">Fasting · Body Metrics · Strength Gains</p>
       </div>
 
-      <!-- Setup notice when config.js still has placeholders -->
       <div id="setup-banner" class="setup-banner hidden">
         <strong>Supabase not connected yet</strong>
-        <p>Add your Supabase URL &amp; anon key in <code>config.js</code>, or try Demo Mode locally right now (PIN: <strong>1234</strong>).</p>
+        <p>Add your Supabase URL &amp; publishable key in <code>config.js</code>, or try Demo Mode locally right now (PIN: <strong>1234</strong>).</p>
         <button id="btn-demo-fill" class="btn btn-secondary btn-sm" type="button">Try Demo Mode (PIN 1234)</button>
       </div>
 
-      <!-- Mode Switcher -->
       <div class="segmented" id="auth-mode-tabs">
         <button type="button" class="seg-btn active" data-auth-mode="login">PIN Login</button>
         <button type="button" class="seg-btn" data-auth-mode="register">New Profile</button>
@@ -106,6 +104,7 @@
         <div class="top-greeting">
           <span id="header-user-name">Athlete</span>
           <span id="demo-pill" class="pill pill-amber hidden">DEMO</span>
+          <span id="active-workout-pill" class="pill pill-green hidden">LIVE WORKOUT</span>
         </div>
         <div class="top-sub" id="header-date"></div>
       </div>
@@ -133,7 +132,6 @@
             </div>
           </div>
 
-          <!-- Active Fast Times -->
           <div id="active-fast-meta" class="fast-meta hidden">
             <div class="meta-box">
               <span class="meta-lbl">Started</span>
@@ -145,7 +143,6 @@
             </div>
           </div>
 
-          <!-- Start Controls (when NOT fasting) -->
           <div id="fast-start-controls">
             <div class="preset-row" id="fast-presets">
               <button type="button" class="chip" data-hours="14">14h</button>
@@ -167,7 +164,6 @@
             <button id="btn-start-fast" class="btn btn-primary btn-full btn-lg" type="button">Start Fast</button>
           </div>
 
-          <!-- Active Controls (when FASTING) -->
           <div id="fast-active-controls" class="hidden">
             <div class="btn-row">
               <button id="btn-edit-fast" class="btn btn-secondary flex-1" type="button">Edit Start / Goal</button>
@@ -192,7 +188,6 @@
           </div>
         </div>
 
-        <!-- Fasting KPIs -->
         <div class="kpi-grid">
           <div class="kpi-card">
             <span class="kpi-lbl">Goal Streak</span>
@@ -212,7 +207,6 @@
           </div>
         </div>
 
-        <!-- Recent Fasts -->
         <div class="card">
           <div class="card-header">
             <h2>Recent Fasts</h2>
@@ -242,7 +236,6 @@
           </div>
         </div>
 
-        <!-- Trend Chart Card -->
         <div class="card">
           <div class="card-header">
             <h2>Progress Chart</h2>
@@ -266,7 +259,6 @@
           </div>
         </div>
 
-        <!-- Log Measurement Form -->
         <div class="card">
           <div class="card-header">
             <h2>Log Weight &amp; Measurements</h2>
@@ -311,7 +303,6 @@
           </form>
         </div>
 
-        <!-- Measurement History -->
         <div class="card">
           <div class="card-header">
             <h2>Check-In History</h2>
@@ -320,89 +311,235 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 3: WORKOUTS ==================== -->
+      <!-- ==================== TAB 3: WORKOUTS (v2) ==================== -->
       <section id="tab-workouts" class="tab-panel">
-        <!-- Quick Workout Logger -->
-        <div class="card">
-          <div class="card-header">
-            <h2>Log Exercise</h2>
-          </div>
-          <form id="workout-form">
-            <div class="form-grid">
-              <div class="field">
-                <label for="w-date">Date</label>
-                <input id="w-date" type="date" required />
-              </div>
-              <div class="field">
-                <label for="w-exercise">Exercise</label>
-                <input id="w-exercise" type="text" list="exercise-suggestions" placeholder="e.g. Bench Press" required autocomplete="off" />
-                <datalist id="exercise-suggestions"></datalist>
-              </div>
-            </div>
+        <datalist id="exercise-suggestions"></datalist>
 
-            <!-- Previous Performance Hint -->
-            <div id="exercise-last-banner" class="hint-banner hidden">
-              <div>
-                <div class="hint-title" id="hint-last-text">Last: --</div>
-                <div class="hint-sub" id="hint-pr-text">PR: --</div>
-              </div>
-              <button id="btn-copy-last" type="button" class="btn btn-secondary btn-sm">Copy Last</button>
-            </div>
-
-            <div class="form-grid three-col">
-              <div class="field">
-                <label for="w-sets">Sets</label>
-                <input id="w-sets" type="number" min="1" max="50" value="3" required />
-              </div>
-              <div class="field">
-                <label for="w-reps">Reps</label>
-                <input id="w-reps" type="number" min="1" max="200" value="10" required />
-              </div>
-              <div class="field">
-                <label for="w-weight">Weight (lbs)</label>
-                <input id="w-weight" type="number" step="2.5" min="0" max="2000" value="0" required />
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="w-notes">Notes (optional)</label>
-              <input id="w-notes" type="text" placeholder="Felt strong, bump +5 lbs next week" maxlength="120" />
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-full">Log Set / Exercise</button>
-          </form>
+        <!-- Sub-navigation for Workouts Tab -->
+        <div class="segmented four-col" id="workout-subtabs">
+          <button type="button" class="seg-btn active" data-wtab="session">Workout</button>
+          <button type="button" class="seg-btn" data-wtab="templates">Templates</button>
+          <button type="button" class="seg-btn" data-wtab="group">Group</button>
+          <button type="button" class="seg-btn" data-wtab="history">History</button>
         </div>
 
-        <!-- Strength Progression Chart -->
-        <div class="card">
-          <div class="card-header">
-            <h2>Strength Gains</h2>
-            <select id="workout-chart-select" class="compact-select" aria-label="Select exercise for chart"></select>
+        <!-- ===== SUB-TAB 1: LAUNCHER OR ACTIVE WORKOUT ===== -->
+        <div id="wtab-session" class="wsub-panel active">
+          <!-- Monthly PR Reminder (shown ONLY within 3 days of PR Day) -->
+          <div id="workout-pr-reminder" class="pr-reminder hidden">
+            <div>
+              <strong id="workout-pr-reminder-title">Monthly PR Check-In</strong>
+              <div class="small muted" id="workout-pr-reminder-sub"></div>
+            </div>
+            <button id="btn-go-pr-checkin" type="button" class="btn btn-secondary btn-sm">Open PRs</button>
           </div>
-          <div class="chart-box">
-            <canvas id="workout-chart"></canvas>
-            <div id="workout-chart-empty" class="empty-chart hidden">Log workouts to track your weight &amp; estimated 1RM progression.</div>
+
+          <!-- LAUNCHER VIEW (when no workout is in progress) -->
+          <div id="workout-launcher">
+            <!-- Today's Lined-Up Group Workout(s) -->
+            <div id="group-lineup-container"></div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2>Start a Workout</h2>
+                <button id="btn-quick-rest" type="button" class="btn btn-secondary btn-sm">⏱ 90s Timer</button>
+              </div>
+              <button id="btn-start-empty-workout" type="button" class="btn btn-primary btn-full btn-lg">
+                + Start Empty Workout
+              </button>
+            </div>
+
+            <!-- Quick Template Launcher -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Quick Launch Template</h2>
+                <button id="btn-goto-new-template" type="button" class="btn btn-ghost btn-sm">+ Create</button>
+              </div>
+              <div id="launcher-templates-list" class="item-list"></div>
+            </div>
+          </div>
+
+          <!-- ACTIVE WORKOUT SESSION VIEW -->
+          <div id="active-workout-view" class="hidden">
+            <div class="card active-header-card">
+              <div class="active-top-row">
+                <input id="active-workout-title" type="text" class="title-input" placeholder="Workout Name" maxlength="60" />
+                <div class="elapsed-badge" id="active-elapsed">00:00</div>
+              </div>
+              <div class="active-meta-row">
+                <input id="active-workout-date" type="date" class="compact-date" />
+                <div class="rest-quick-row">
+                  <button type="button" class="pill-btn" data-quick-rest="60">60s</button>
+                  <button type="button" class="pill-btn" data-quick-rest="90">90s</button>
+                  <button type="button" class="pill-btn" data-quick-rest="120">2m</button>
+                </div>
+              </div>
+              <div class="btn-row" style="margin-top: 10px;">
+                <button id="btn-finish-workout" type="button" class="btn btn-primary flex-1">Finish &amp; Save</button>
+                <button id="btn-discard-workout" type="button" class="btn btn-ghost">Discard</button>
+              </div>
+            </div>
+
+            <!-- Rendered Exercise & Superset Blocks -->
+            <div id="active-blocks-container"></div>
+
+            <!-- Add Exercise to Active Workout -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Add Exercise / Superset</h2>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="add-ex-name">Exercise</label>
+                  <input id="add-ex-name" type="text" list="exercise-suggestions" placeholder="e.g. Bench Press" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="add-ex-superset">Superset Pair</label>
+                  <select id="add-ex-superset">
+                    <option value="">Standalone</option>
+                    <option value="A">Superset A</option>
+                    <option value="B">Superset B</option>
+                    <option value="C">Superset C</option>
+                    <option value="D">Superset D</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-grid three-col">
+                <div class="field">
+                  <label for="add-ex-warmups">Warm-ups</label>
+                  <input id="add-ex-warmups" type="number" min="0" max="5" value="1" />
+                </div>
+                <div class="field">
+                  <label for="add-ex-sets">Work Sets</label>
+                  <input id="add-ex-sets" type="number" min="1" max="10" value="3" />
+                </div>
+                <div class="field">
+                  <label for="add-ex-rest">Rest (sec)</label>
+                  <input id="add-ex-rest" type="number" min="15" max="300" step="15" value="90" />
+                </div>
+              </div>
+              <button id="btn-add-active-exercise" type="button" class="btn btn-secondary btn-full">+ Add to Workout</button>
+            </div>
+
+            <div class="card">
+              <div class="field" style="margin-bottom:0;">
+                <label for="active-workout-notes">Session Notes (optional)</label>
+                <input id="active-workout-notes" type="text" placeholder="Energy level, partner notes, adjustments..." maxlength="200" />
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Personal Records -->
-        <div class="card">
-          <div class="card-header">
-            <h2>Personal Records (PRs)</h2>
+        <!-- ===== SUB-TAB 2: TEMPLATES MANAGER ===== -->
+        <div id="wtab-templates" class="wsub-panel">
+          <div class="card">
+            <div class="card-header">
+              <h2>Workout Templates</h2>
+              <button id="btn-open-template-builder" type="button" class="btn btn-primary btn-sm">+ New Template</button>
+            </div>
+            <p class="muted small" style="margin: 0 0 12px;">
+              Link exercises into <strong>Superset A, B, C</strong> pairs so you and your workout partner rotate stations seamlessly.
+            </p>
+            <div id="templates-list" class="item-list"></div>
           </div>
-          <div id="pr-board" class="pr-grid"></div>
+
+          <!-- Template Builder Drawer / Card -->
+          <div id="template-builder-card" class="card hidden">
+            <div class="card-header">
+              <h2 id="tpl-builder-heading">New Template</h2>
+              <button id="btn-close-template-builder" type="button" class="btn btn-ghost btn-sm">Cancel</button>
+            </div>
+            <form id="template-form">
+              <input id="tpl-id" type="hidden" />
+              <div class="form-grid">
+                <div class="field">
+                  <label for="tpl-name">Template Name</label>
+                  <input id="tpl-name" type="text" placeholder="e.g. Upper Supersets" maxlength="60" required />
+                </div>
+                <div class="field">
+                  <label for="tpl-group">Visibility / Sharing</label>
+                  <select id="tpl-group">
+                    <option value="">Private (Just Me)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="tpl-notes">Notes (optional)</label>
+                <input id="tpl-notes" type="text" placeholder="Focus on controlled tempo" maxlength="140" />
+              </div>
+
+              <div class="card-header" style="margin-top: 8px;">
+                <strong class="small">Exercises &amp; Supersets</strong>
+                <div class="btn-row">
+                  <button id="btn-tpl-add-superset" type="button" class="btn btn-secondary btn-sm">+ Superset Pair</button>
+                  <button id="btn-tpl-add-ex" type="button" class="btn btn-ghost btn-sm">+ Single</button>
+                </div>
+              </div>
+              <div id="tpl-exercises-container" class="stack" style="margin-bottom: 14px;"></div>
+
+              <button type="submit" class="btn btn-primary btn-full">Save Template</button>
+            </form>
+          </div>
         </div>
 
-        <!-- Workout Sessions History -->
-        <div class="card">
-          <div class="card-header">
-            <h2>Workout Log</h2>
+        <!-- ===== SUB-TAB 3: WORKOUT GROUPS & PARTNERS ===== -->
+        <div id="wtab-group" class="wsub-panel">
+          <div id="groups-list-container"></div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Create a Workout Group</h2>
+            </div>
+            <p class="muted small" style="margin: 0 0 10px;">
+              Create a group to share templates and line up today's workout with your training partner(s).
+            </p>
+            <form id="create-group-form" class="inline-row">
+              <div class="field compact flex-2">
+                <label for="new-group-name">Group Name</label>
+                <input id="new-group-name" type="text" placeholder="e.g. Morning Lifters" maxlength="40" required />
+              </div>
+              <button type="submit" class="btn btn-primary" style="margin-bottom: 10px;">Create</button>
+            </form>
           </div>
-          <div id="workout-history-list" class="item-list"></div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Join a Partner's Group</h2>
+            </div>
+            <form id="join-group-form" class="inline-row">
+              <div class="field compact flex-2">
+                <label for="join-group-code">6-Character Join Code</label>
+                <input id="join-group-code" type="text" placeholder="e.g. A7K9P2" maxlength="10" required style="text-transform: uppercase;" />
+              </div>
+              <button type="submit" class="btn btn-secondary" style="margin-bottom: 10px;">Join</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- ===== SUB-TAB 4: WORKOUT HISTORY & TRENDS ===== -->
+        <div id="wtab-history" class="wsub-panel">
+          <div class="card">
+            <div class="card-header">
+              <h2>Exercise Progress</h2>
+              <select id="workout-chart-select" class="compact-select" aria-label="Select exercise for chart"></select>
+            </div>
+            <p class="muted small" style="margin: -6px 0 10px;">Tracks heaviest working set per session (warm-ups excluded).</p>
+            <div class="chart-box">
+              <canvas id="workout-chart"></canvas>
+              <div id="workout-chart-empty" class="empty-chart hidden">Log workouts to track your working weight &amp; Est 1RM trend.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Past Sessions</h2>
+            </div>
+            <div id="workout-history-list" class="item-list"></div>
+          </div>
         </div>
       </section>
 
-      <!-- ==================== TAB 4: SUMMARY & EXPORT ==================== -->
+      <!-- ==================== TAB 4: RESULTS & MONTHLY PRs ==================== -->
       <section id="tab-summary" class="tab-panel">
         <div class="card">
           <div class="card-header">
@@ -414,7 +551,7 @@
               <strong class="kpi-val" id="sum-workout-days">0</strong>
             </div>
             <div class="kpi-card">
-              <span class="kpi-lbl">Total Volume</span>
+              <span class="kpi-lbl">Working Volume</span>
               <strong class="kpi-val" id="sum-volume">0 lbs</strong>
             </div>
             <div class="kpi-card">
@@ -428,12 +565,86 @@
           </div>
         </div>
 
+        <!-- MONTHLY PR SCHEDULE & BENCHMARKS -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Monthly PR Schedule</h2>
+              <div class="small muted" id="pr-schedule-status">Next PR Check-In: --</div>
+            </div>
+            <button id="btn-toggle-pr-settings" type="button" class="btn btn-secondary btn-sm">Schedule ⚙️</button>
+          </div>
+
+          <!-- PR Schedule Settings Drawer -->
+          <form id="pr-settings-form" class="drawer hidden" style="margin-top:0; margin-bottom:14px;">
+            <div class="form-grid">
+              <div class="field">
+                <label for="set-pr-day">Monthly PR Day (1–28)</label>
+                <input id="set-pr-day" type="number" min="1" max="28" value="1" required />
+              </div>
+              <div class="field">
+                <label for="set-default-rest">Default Rest Timer (sec)</label>
+                <input id="set-default-rest" type="number" min="15" max="300" step="15" value="90" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="set-pr-benchmarks">Benchmark Lifts (comma-separated)</label>
+              <input id="set-pr-benchmarks" type="text" placeholder="Bench Press, Squat, Deadlift, Overhead Press" />
+            </div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary btn-sm flex-1">Save Schedule</button>
+              <button id="btn-cancel-pr-settings" type="button" class="btn btn-ghost btn-sm">Close</button>
+            </div>
+          </form>
+
+          <!-- Benchmark PR Cards -->
+          <div id="pr-benchmarks-grid" class="pr-grid" style="margin-bottom: 14px;"></div>
+
+          <!-- Log Monthly PR Attempt -->
+          <form id="pr-test-form" class="drawer" style="margin-top: 8px;">
+            <div class="card-header" style="margin-bottom: 8px;">
+              <strong class="small">Log Monthly PR Check-In</strong>
+              <button id="btn-pull-best-lift" type="button" class="btn btn-ghost btn-sm">Use Best Recent Set</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="pr-date">Date</label>
+                <input id="pr-date" type="date" required />
+              </div>
+              <div class="field">
+                <label for="pr-exercise">Lift</label>
+                <input id="pr-exercise" type="text" list="exercise-suggestions" placeholder="e.g. Bench Press" required autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="pr-weight">Weight (lbs)</label>
+                <input id="pr-weight" type="number" step="2.5" min="1" max="2000" required />
+              </div>
+              <div class="field">
+                <label for="pr-reps">Reps</label>
+                <input id="pr-reps" type="number" min="1" max="50" value="1" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="pr-notes">Notes (optional)</label>
+              <input id="pr-notes" type="text" placeholder="Clean rep, paused at chest" maxlength="120" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Save Monthly PR</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>PR Check-In History</h2>
+          </div>
+          <div id="pr-history-list" class="item-list"></div>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <h2>Backup &amp; Account</h2>
           </div>
           <p class="muted small" style="margin-bottom: 12px;">
-            Download a CSV copy of your personal fasting, body measurement, and workout history anytime.
+            Download a CSV copy of your personal fasting, body measurement, set-by-set workout, and monthly PR history anytime.
           </p>
           <div class="stack">
             <button id="btn-export-csv" class="btn btn-secondary btn-full" type="button">Export My History (CSV)</button>
@@ -442,6 +653,25 @@
         </div>
       </section>
     </main>
+
+    <!-- Floating Rest Timer Dock -->
+    <div id="rest-timer-dock" class="rest-dock hidden" role="region" aria-label="Rest timer">
+      <div class="rest-progress-track">
+        <div id="rest-progress-bar" class="rest-progress-fill" style="width:100%;"></div>
+      </div>
+      <div class="rest-dock-body">
+        <div>
+          <div class="rest-lbl" id="rest-timer-label">REST TIMER</div>
+          <div class="rest-time" id="rest-timer-display">01:30</div>
+        </div>
+        <div class="rest-controls">
+          <button id="btn-rest-minus" type="button" class="btn btn-secondary btn-sm">-15s</button>
+          <button id="btn-rest-plus" type="button" class="btn btn-secondary btn-sm">+15s</button>
+          <button id="btn-rest-mute" type="button" class="icon-btn btn-sm" title="Toggle chime">🔊</button>
+          <button id="btn-rest-skip" type="button" class="btn btn-danger btn-sm">Skip</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Bottom Tab Navigation -->
     <nav class="bottom-nav" aria-label="Primary">
@@ -465,6 +695,6 @@
   </div>
 
   <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
