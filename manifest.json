@@ -1,0 +1,9 @@
+{
+  "name": "Iron & Fast \u2014 Fitness & Fasting Tracker",
+  "short_name": "Iron & Fast",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "orientation": "portrait"
+}

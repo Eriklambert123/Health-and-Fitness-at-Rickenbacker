@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Iron & Fast" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Iron &amp; Fast — Fitness Tracker</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- ===================== AUTH SCREEN ===================== -->
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-mark">
+        <div class="brand-icon">⚡</div>
+        <h1 id="auth-app-title">Iron &amp; Fast</h1>
+        <p class="muted">Fasting · Body Metrics · Strength Gains</p>
+      </div>
+
+      <!-- Setup notice when config.js still has placeholders -->
+      <div id="setup-banner" class="setup-banner hidden">
+        <strong>Supabase not connected yet</strong>
+        <p>Add your Supabase URL &amp; anon key in <code>config.js</code>, or try Demo Mode locally right now (PIN: <strong>1234</strong>).</p>
+        <button id="btn-demo-fill" class="btn btn-secondary btn-sm" type="button">Try Demo Mode (PIN 1234)</button>
+      </div>
+
+      <!-- Mode Switcher -->
+      <div class="segmented" id="auth-mode-tabs">
+        <button type="button" class="seg-btn active" data-auth-mode="login">PIN Login</button>
+        <button type="button" class="seg-btn" data-auth-mode="register">New Profile</button>
+      </div>
+
+      <!-- LOGIN VIEW -->
+      <div id="login-view">
+        <p class="pin-prompt">Enter your 4–6 digit PIN</p>
+        <div id="pin-dots" class="pin-dots" aria-label="PIN display">
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot optional"></span>
+          <span class="dot optional"></span>
+        </div>
+        <p id="login-error" class="error-text hidden"></p>
+
+        <div class="keypad" id="pin-keypad">
+          <button type="button" class="key" data-key="1">1</button>
+          <button type="button" class="key" data-key="2">2</button>
+          <button type="button" class="key" data-key="3">3</button>
+          <button type="button" class="key" data-key="4">4</button>
+          <button type="button" class="key" data-key="5">5</button>
+          <button type="button" class="key" data-key="6">6</button>
+          <button type="button" class="key" data-key="7">7</button>
+          <button type="button" class="key" data-key="8">8</button>
+          <button type="button" class="key" data-key="9">9</button>
+          <button type="button" class="key key-alt" data-key="clear">CLR</button>
+          <button type="button" class="key" data-key="0">0</button>
+          <button type="button" class="key key-alt" data-key="back">⌫</button>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="remember-pin" checked />
+          <span>Keep me logged in on this device</span>
+        </label>
+
+        <button id="btn-login" class="btn btn-primary btn-full" type="button" disabled>Unlock My Dashboard</button>
+      </div>
+
+      <!-- REGISTER VIEW -->
+      <form id="register-form" class="hidden">
+        <div class="field">
+          <label for="reg-name">Your Name</label>
+          <input id="reg-name" type="text" placeholder="e.g. Erik" maxlength="40" required autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="reg-pin">Choose a 4–6 Digit PIN</label>
+          <input id="reg-pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="e.g. 4821" required />
+        </div>
+        <div class="field">
+          <label for="reg-pin-confirm">Confirm PIN</label>
+          <input id="reg-pin-confirm" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="Re-enter PIN" required />
+        </div>
+        <div class="field">
+          <label for="reg-fast-hours">Default Fasting Goal (Hours)</label>
+          <input id="reg-fast-hours" type="number" min="8" max="72" step="1" value="16" />
+        </div>
+        <p id="register-error" class="error-text hidden"></p>
+        <button id="btn-register" class="btn btn-primary btn-full" type="submit">Create Profile &amp; Sign In</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===================== MAIN APP SHELL ===================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="top-bar">
+      <div>
+        <div class="top-greeting">
+          <span id="header-user-name">Athlete</span>
+          <span id="demo-pill" class="pill pill-amber hidden">DEMO</span>
+        </div>
+        <div class="top-sub" id="header-date"></div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-refresh" class="icon-btn" type="button" title="Refresh data" aria-label="Refresh">↻</button>
+        <button id="btn-logout" class="icon-btn" type="button" title="Lock / Switch User" aria-label="Switch User">🔒</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ==================== TAB 1: FASTING ==================== -->
+      <section id="tab-fasting" class="tab-panel active">
+        <div class="card timer-card">
+          <div class="stage-badge" id="fast-stage-badge">Ready to Fast</div>
+
+          <div class="ring-wrap">
+            <svg class="progress-ring" viewBox="0 0 220 220">
+              <circle class="ring-bg" cx="110" cy="110" r="96"></circle>
+              <circle id="fast-ring-progress" class="ring-fg" cx="110" cy="110" r="96" stroke-dasharray="603.19" stroke-dashoffset="603.19"></circle>
+            </svg>
+            <div class="ring-center">
+              <div class="ring-label" id="fast-ring-label">ELAPSED</div>
+              <div class="ring-time" id="fast-timer-display">00:00:00</div>
+              <div class="ring-pct" id="fast-pct-display">Goal: 16h</div>
+            </div>
+          </div>
+
+          <!-- Active Fast Times -->
+          <div id="active-fast-meta" class="fast-meta hidden">
+            <div class="meta-box">
+              <span class="meta-lbl">Started</span>
+              <strong id="fast-started-at">--</strong>
+            </div>
+            <div class="meta-box">
+              <span class="meta-lbl">Goal Target</span>
+              <strong id="fast-goal-at">--</strong>
+            </div>
+          </div>
+
+          <!-- Start Controls (when NOT fasting) -->
+          <div id="fast-start-controls">
+            <div class="preset-row" id="fast-presets">
+              <button type="button" class="chip" data-hours="14">14h</button>
+              <button type="button" class="chip active" data-hours="16">16h</button>
+              <button type="button" class="chip" data-hours="18">18h</button>
+              <button type="button" class="chip" data-hours="20">20h</button>
+              <button type="button" class="chip" data-hours="24">24h</button>
+            </div>
+            <div class="inline-row">
+              <div class="field compact">
+                <label for="fast-custom-hours">Goal (hrs)</label>
+                <input id="fast-custom-hours" type="number" min="1" max="120" step="0.5" value="16" />
+              </div>
+              <div class="field compact flex-2">
+                <label for="fast-start-input">Start Time (optional backdate)</label>
+                <input id="fast-start-input" type="datetime-local" />
+              </div>
+            </div>
+            <button id="btn-start-fast" class="btn btn-primary btn-full btn-lg" type="button">Start Fast</button>
+          </div>
+
+          <!-- Active Controls (when FASTING) -->
+          <div id="fast-active-controls" class="hidden">
+            <div class="btn-row">
+              <button id="btn-edit-fast" class="btn btn-secondary flex-1" type="button">Edit Start / Goal</button>
+              <button id="btn-end-fast" class="btn btn-danger flex-1" type="button">End Fast</button>
+            </div>
+            <div id="fast-edit-drawer" class="drawer hidden">
+              <div class="inline-row">
+                <div class="field compact">
+                  <label for="edit-fast-hours">Goal (hrs)</label>
+                  <input id="edit-fast-hours" type="number" min="1" max="120" step="0.5" />
+                </div>
+                <div class="field compact flex-2">
+                  <label for="edit-fast-start">Start Time</label>
+                  <input id="edit-fast-start" type="datetime-local" />
+                </div>
+              </div>
+              <div class="btn-row">
+                <button id="btn-save-fast-edit" class="btn btn-primary btn-sm flex-1" type="button">Save Changes</button>
+                <button id="btn-cancel-fast-edit" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fasting KPIs -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-lbl">Goal Streak</span>
+            <strong class="kpi-val" id="kpi-fast-streak">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-lbl">Completed</span>
+            <strong class="kpi-val" id="kpi-fast-count">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-lbl">Avg Fast</span>
+            <strong class="kpi-val" id="kpi-fast-avg">0h</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-lbl">Longest</span>
+            <strong class="kpi-val" id="kpi-fast-longest">0h</strong>
+          </div>
+        </div>
+
+        <!-- Recent Fasts -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Recent Fasts</h2>
+          </div>
+          <div id="fast-history-list" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: BODY METRICS ==================== -->
+      <section id="tab-body" class="tab-panel">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-lbl">Current Weight</span>
+            <strong class="kpi-val" id="kpi-weight">--</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-lbl">Total Change</span>
+            <strong class="kpi-val" id="kpi-weight-change">--</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-lbl">Latest Waist</span>
+            <strong class="kpi-val" id="kpi-waist">--</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-lbl">Body Fat</span>
+            <strong class="kpi-val" id="kpi-bf">--</strong>
+          </div>
+        </div>
+
+        <!-- Trend Chart Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Progress Chart</h2>
+            <div class="range-pills" id="body-range-pills">
+              <button type="button" class="pill-btn" data-days="30">30D</button>
+              <button type="button" class="pill-btn active" data-days="90">90D</button>
+              <button type="button" class="pill-btn" data-days="0">All</button>
+            </div>
+          </div>
+          <div class="preset-row scroll-x" id="body-metric-pills">
+            <button type="button" class="chip active" data-metric="weight_lbs">Weight</button>
+            <button type="button" class="chip" data-metric="waist_in">Waist</button>
+            <button type="button" class="chip" data-metric="chest_in">Chest</button>
+            <button type="button" class="chip" data-metric="arms_in">Arms</button>
+            <button type="button" class="chip" data-metric="hips_in">Hips</button>
+            <button type="button" class="chip" data-metric="body_fat_pct">Body Fat %</button>
+          </div>
+          <div class="chart-box">
+            <canvas id="body-chart"></canvas>
+            <div id="body-chart-empty" class="empty-chart hidden">Log at least 1 entry for this metric to see your trend.</div>
+          </div>
+        </div>
+
+        <!-- Log Measurement Form -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Log Weight &amp; Measurements</h2>
+            <span class="muted small">Fill any fields you measured</span>
+          </div>
+          <form id="measurement-form">
+            <div class="form-grid">
+              <div class="field">
+                <label for="m-date">Date</label>
+                <input id="m-date" type="date" required />
+              </div>
+              <div class="field">
+                <label for="m-weight">Weight (lbs)</label>
+                <input id="m-weight" type="number" step="0.1" min="40" max="700" placeholder="e.g. 195.4" />
+              </div>
+              <div class="field">
+                <label for="m-waist">Waist (in)</label>
+                <input id="m-waist" type="number" step="0.1" min="15" max="80" placeholder="e.g. 34.5" />
+              </div>
+              <div class="field">
+                <label for="m-chest">Chest (in)</label>
+                <input id="m-chest" type="number" step="0.1" min="20" max="80" placeholder="e.g. 42.0" />
+              </div>
+              <div class="field">
+                <label for="m-arms">Arms (in)</label>
+                <input id="m-arms" type="number" step="0.1" min="6" max="30" placeholder="e.g. 15.5" />
+              </div>
+              <div class="field">
+                <label for="m-hips">Hips (in)</label>
+                <input id="m-hips" type="number" step="0.1" min="20" max="80" placeholder="e.g. 40.0" />
+              </div>
+              <div class="field">
+                <label for="m-bf">Body Fat (%)</label>
+                <input id="m-bf" type="number" step="0.1" min="3" max="60" placeholder="e.g. 18.5" />
+              </div>
+              <div class="field">
+                <label for="m-notes">Notes</label>
+                <input id="m-notes" type="text" placeholder="Morning fasted" maxlength="120" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Save Check-In</button>
+          </form>
+        </div>
+
+        <!-- Measurement History -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Check-In History</h2>
+          </div>
+          <div id="measurement-history-list" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: WORKOUTS ==================== -->
+      <section id="tab-workouts" class="tab-panel">
+        <!-- Quick Workout Logger -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Log Exercise</h2>
+          </div>
+          <form id="workout-form">
+            <div class="form-grid">
+              <div class="field">
+                <label for="w-date">Date</label>
+                <input id="w-date" type="date" required />
+              </div>
+              <div class="field">
+                <label for="w-exercise">Exercise</label>
+                <input id="w-exercise" type="text" list="exercise-suggestions" placeholder="e.g. Bench Press" required autocomplete="off" />
+                <datalist id="exercise-suggestions"></datalist>
+              </div>
+            </div>
+
+            <!-- Previous Performance Hint -->
+            <div id="exercise-last-banner" class="hint-banner hidden">
+              <div>
+                <div class="hint-title" id="hint-last-text">Last: --</div>
+                <div class="hint-sub" id="hint-pr-text">PR: --</div>
+              </div>
+              <button id="btn-copy-last" type="button" class="btn btn-secondary btn-sm">Copy Last</button>
+            </div>
+
+            <div class="form-grid three-col">
+              <div class="field">
+                <label for="w-sets">Sets</label>
+                <input id="w-sets" type="number" min="1" max="50" value="3" required />
+              </div>
+              <div class="field">
+                <label for="w-reps">Reps</label>
+                <input id="w-reps" type="number" min="1" max="200" value="10" required />
+              </div>
+              <div class="field">
+                <label for="w-weight">Weight (lbs)</label>
+                <input id="w-weight" type="number" step="2.5" min="0" max="2000" value="0" required />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="w-notes">Notes (optional)</label>
+              <input id="w-notes" type="text" placeholder="Felt strong, bump +5 lbs next week" maxlength="120" />
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Log Set / Exercise</button>
+          </form>
+        </div>
+
+        <!-- Strength Progression Chart -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Strength Gains</h2>
+            <select id="workout-chart-select" class="compact-select" aria-label="Select exercise for chart"></select>
+          </div>
+          <div class="chart-box">
+            <canvas id="workout-chart"></canvas>
+            <div id="workout-chart-empty" class="empty-chart hidden">Log workouts to track your weight &amp; estimated 1RM progression.</div>
+          </div>
+        </div>
+
+        <!-- Personal Records -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Personal Records (PRs)</h2>
+          </div>
+          <div id="pr-board" class="pr-grid"></div>
+        </div>
+
+        <!-- Workout Sessions History -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Workout Log</h2>
+          </div>
+          <div id="workout-history-list" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: SUMMARY & EXPORT ==================== -->
+      <section id="tab-summary" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2>All-Time Results</h2>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-lbl">Workout Days</span>
+              <strong class="kpi-val" id="sum-workout-days">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-lbl">Total Volume</span>
+              <strong class="kpi-val" id="sum-volume">0 lbs</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-lbl">Hours Fasted</span>
+              <strong class="kpi-val" id="sum-fast-hours">0h</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-lbl">Check-Ins</span>
+              <strong class="kpi-val" id="sum-checkins">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Backup &amp; Account</h2>
+          </div>
+          <p class="muted small" style="margin-bottom: 12px;">
+            Download a CSV copy of your personal fasting, body measurement, and workout history anytime.
+          </p>
+          <div class="stack">
+            <button id="btn-export-csv" class="btn btn-secondary btn-full" type="button">Export My History (CSV)</button>
+            <button id="btn-switch-user" class="btn btn-ghost btn-full" type="button">Lock &amp; Switch PIN Profile</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="bottom-nav" aria-label="Primary">
+      <button type="button" class="nav-btn active" data-tab="fasting">
+        <span class="nav-ico">⏱</span>
+        <span>Fasting</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="body">
+        <span class="nav-ico">⚖️</span>
+        <span>Body</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="workouts">
+        <span class="nav-ico">🏋️</span>
+        <span>Workouts</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="summary">
+        <span class="nav-ico">📊</span>
+        <span>Results</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
